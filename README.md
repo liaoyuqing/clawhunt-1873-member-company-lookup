@@ -29,7 +29,7 @@ python -m pytest
 预期输出（实测）：
 
 ```text
-54 passed in 0.51s
+55 passed in 0.68s
 ```
 
 ### 起调试路由（可选，仅为验收方便）
@@ -44,11 +44,12 @@ python -m uvicorn app.main:app --port 8000
 | --- | --- |
 | `GET /healthz` | 存活检查，返回 `{"status":"ok","tool":"member_company_lookup"}` |
 | `GET /tools` | 列出注册给模型的工具定义与限制（只读、单次 5 家、3000 字） |
-| `POST /tools/member_company_lookup` | 直接调一次工具，可选 `X-Debug-User` 指定演示账号 |
+| `GET /demo/users` | 列出可用的演示账号名与当前生效账号（不含任何凭据） |
+| `POST /tools/member_company_lookup` | 直接调一次工具；身份取服务端环境变量，请求方无法指定 |
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/tools/member_company_lookup \
-  -H "Content-Type: application/json" -H "X-Debug-User: u-ops-lead" \
+  -H "Content-Type: application/json" \
   -d "{\"keyword\":\"科技\"}"
 ```
 
@@ -101,7 +102,7 @@ docs/checks/                     测试与取证日志
 | 1 | keyword 命中 3 家时只返回名称、行业与 company_id | `_by_keyword` 只投影三元组；`RESULT_SCHEMA` 的 candidates 项 `additionalProperties:false` | `tests/test_ac1_candidates.py`（5 例）、`docs/checks/ac-demo.log` AC1 段 |
 | 2 | 结果不含手机号与邮箱，联系人姓名在模型请求体中为占位符 | `_detail` 丢弃 phone/email；`PiiVault` 换名；`executor.scrub` 兜底 | `tests/test_ac2_pii.py`（10 例） |
 | 3 | 数据范围外返回空结果，CRM 桩收到的请求带当前用户身份 | `CrmStub._in_scope` + `_headers_for` | `tests/test_ac3_scope.py`（9 例） |
-| 4 | 8 个虚构问答测试全部通过 | `tests/test_ac4_qa.py` 的 Q1–Q8 | 全绿；`docs/checks/pytest-verbose.log` |
+| 4 | 8 个虚构问答测试全部通过 | `tests/test_ac4_qa.py` 恰 8 个用例（Q1–Q8，一题一例） | 全绿；`docs/checks/pytest-verbose.log` |
 
 ## 5. 数据与合规
 
@@ -116,8 +117,8 @@ docs/checks/                     测试与取证日志
 
 | 文件 | 内容 |
 | --- | --- |
-| `docs/checks/pytest-verbose.log` | `python -m pytest -v` 原始输出，54 例逐条 PASS |
-| `docs/checks/clean-clone-pytest.log` | 从本仓库重新取全部文件到空目录后跑 `python -m pytest -v` 的原始输出，54 passed，退出码 0（证明不依赖开发机上的残留文件） |
+| `docs/checks/pytest-verbose.log` | `python -m pytest -v` 原始输出，55 例逐条 PASS |
+| `docs/checks/clean-clone-pytest.log` | 从本仓库重新取全部文件到空目录后跑 `python -m pytest -v` 的原始输出，55 passed，退出码 0（证明不依赖开发机上的残留文件） |
 | `docs/checks/ac-demo.log` | `python scripts/demo.py` 的四条 AC 实测输出（候选三元组、占位符请求体、身份头、8 个问答） |
 | `docs/checks/ac-map.log` | 每个测试文件对应的验收标准编号 |
 
@@ -127,4 +128,4 @@ docs/checks/                     测试与取证日志
 
 - CRM 与 IAM 均为桩：真实系统的分页、错误码、限流未实现，替换时按上表两个方法对接。
 - 近 30 天动态只返回聚合计数（活动参与次数、工单数量），不含明细列表——本单需求只要计数。
-- 调试路由的 `X-Debug-User` 只是为了可复现演示；真实链路中身份只来自 IAM 会话，不接受请求头指定。
+- 调试路由的身份来自服务端环境变量 `MEMBER_LOOKUP_DEMO_USER`，**不接受任何请求参数或请求头指定身份**，因此请求方无法冒充他人或抬升数据范围；真实链路中该值由 IAM 会话上下文提供。`tests/test_api.py` 里有一条用例专门验证：带上冒充用的身份请求头，越权查询依然是空结果。

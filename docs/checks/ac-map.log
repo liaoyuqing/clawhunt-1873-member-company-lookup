@@ -3,9 +3,9 @@
 tests/test_ac1_candidates.py   AC1 候选三元组                          5
 tests/test_ac2_pii.py          AC2 无手机号邮箱 / 姓名占位符                 10
 tests/test_ac3_scope.py        AC3 数据范围 / 身份透传                    9
-tests/test_ac4_qa.py           AC4 8 个虚构问答                        10
-tests/test_api.py              调试路由冒烟                             5
-tests/test_contract.py         契约：schema / 描述 / 长度 / 注册表 / 只读     15
+tests/test_ac4_qa.py           AC4 8 个虚构问答                        8
+tests/test_api.py              调试路由冒烟                             6
+tests/test_contract.py         契约：schema / 描述 / 长度 / 注册表 / 只读     17
 ----------------------------------------------------------------
-测试文件数: 6   用例总数: 54
+测试文件数: 6   用例总数: 55
 pytest collect 退出码: 0

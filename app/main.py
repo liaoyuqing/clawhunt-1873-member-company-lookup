@@ -1,16 +1,18 @@
-"""FastAPI 入口：把只读工具挂成可供工作台调试的两个路由。
+"""FastAPI 入口：把只读工具挂成可供验收的调试路由。
 
-本单交付的是「工具 + 注册 + CRM 桩」，不是完整的员工助手；这里只提供
-便于验收的调试路由（列出工具、直接调用一次），真实链路里由助手运行时调用同一套
-MemberCompanyLookup / ToolExecutor。
+本单交付的是「工具 + 注册 + CRM 桩」，不是完整的员工助手；这里的路由只服务验收，
+真实链路里由助手运行时调用同一套 MemberCompanyLookup / ToolExecutor。
 
-身份来源：真实环境中当前用户身份由 IAM 下发的会话上下文给出；调试路由为了
-可复现，允许用 X-Debug-User 指定演示账号，未指定时默认 u-sales-north。
+身份来源（安全约束）：路由**不接受任何来自请求体的身份**，也不读任何身份请求头。
+当前用户身份只能来自环境变量 MEMBER_LOOKUP_DEMO_USER（缺省 u-sales-north），
+真实部署时该值由 IAM 下发的会话上下文替换，请求方无法通过参数提权或冒充他人。
 """
 
 from __future__ import annotations
 
-from fastapi import FastAPI, Header, HTTPException
+import os
+
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from .crm.client import CrmStub, demo_contexts
@@ -22,6 +24,14 @@ app = FastAPI(title="member-company-lookup", version="1.0.0")
 _stub = CrmStub()
 _registry = default_registry(_stub)
 _contexts = demo_contexts(_stub)
+
+ENV_DEMO_USER = "MEMBER_LOOKUP_DEMO_USER"
+DEFAULT_DEMO_USER = "u-sales-north"
+
+
+def current_user_id() -> str:
+    """解析当前用户身份：只认服务端环境变量，不接受请求方指定。"""
+    return os.environ.get(ENV_DEMO_USER, DEFAULT_DEMO_USER).strip() or DEFAULT_DEMO_USER
 
 
 class LookupRequest(BaseModel):
@@ -45,14 +55,20 @@ def list_tools() -> dict:
     }
 
 
+@app.get("/demo/users")
+def demo_users() -> dict:
+    """只列出可用的演示账号名，用于验收时切换环境变量；不返回任何身份凭据。"""
+    return {"available": sorted(_contexts), "active": current_user_id(), "source": "env:" + ENV_DEMO_USER}
+
+
 @app.post("/tools/member_company_lookup")
-def call_tool(body: LookupRequest, x_debug_user: str = Header(default="u-sales-north")) -> dict:
-    ctx = _contexts.get(x_debug_user)
+def call_tool(body: LookupRequest) -> dict:
+    user_id = current_user_id()
+    ctx = _contexts.get(user_id)
     if ctx is None:
-        raise HTTPException(status_code=400, detail=f"未知演示账号: {x_debug_user}")
+        raise HTTPException(status_code=500, detail="服务端配置的身份不可用，请联系管理员")
     executor = ToolExecutor(_registry.get("member_company_lookup"))
-    args = body.model_dump(exclude_none=True)
-    result = executor.run(ctx, args)
+    result = executor.run(ctx, body.model_dump(exclude_none=True))
     return {
         "status": result.invocation.payload.get("status"),
         "result": result.invocation.payload,

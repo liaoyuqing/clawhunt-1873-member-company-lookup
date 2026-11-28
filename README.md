@@ -29,7 +29,7 @@ python -m pytest
 预期输出（实测）：
 
 ```text
-51 passed in 0.47s
+51 passed in 0.59s
 ```
 
 ### 起调试路由（可选，仅为验收方便）

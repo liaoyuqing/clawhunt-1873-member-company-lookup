@@ -1,0 +1,83 @@
+========================================================================
+AC1  keyword 命中 3 家 -> 只返回 name / industry / company_id
+========================================================================
+status = ambiguous | candidates = 3
+keys per item = ['company_id', 'industry', 'name']
+{
+  "status": "ambiguous",
+  "candidates": [
+    {
+      "name": "示例科技有限公司",
+      "industry": "企业软件与信息服务",
+      "company_id": "11111111-1111-4111-8111-000000000001"
+    },
+    {
+      "name": "澜溪生物科技有限公司",
+      "industry": "生物医药",
+      "company_id": "11111111-1111-4111-8111-000000000007"
+    },
+    {
+      "name": "青禾食品科技有限公司",
+      "industry": "食品科技",
+      "company_id": "11111111-1111-4111-8111-000000000010"
+    }
+  ]
+}
+========================================================================
+AC1b 命中 10 家时封顶 5 家并标记截断
+========================================================================
+candidates = 5 | truncated = True
+========================================================================
+AC2  结果不含手机号与邮箱；姓名在模型请求体里是占位符
+========================================================================
+result json: {"status":"resolved","company":{"company_id":"11111111-1111-4111-8111-000000000001","name":"示例科技有限公司","basic":{"short_name":"示例科技","industry":"企业软件与信息服务"},"membership":{"membership_level":"金卡会员","occupancy_status":"在驻","site_name":"北区一号楼","lease_end_month":"2027-03","owner_role":"招商经理"},"contacts":[{"name":"[PERSON_1]","title":"行政负责人"},{"name":"[PERSON_2]","title":"财务对接人"}],"recent_activities":{"window_days":30,"activity_count":4,"ticket_count":2}}}
+model request tool content:
+{"status":"resolved","company":{"company_id":"11111111-1111-4111-8111-000000000001","name":"示例科技有限公司","basic":{"short_name":"示例科技","industry":"企业软件与信息服务"},"membership":{"membership_level":"金卡会员","occupancy_status":"在驻","site_name":"北区一号楼","lease_end_month":"2027-03","owner_role":"招商经理"},"contacts":[{"name":"[PERSON_1]","title":"行政负责人"},{"name":"[PERSON_2]","title":"财务对接人"}],"recent_activities":{"window_days":30,"activity_count":4,"ticket_count":2}}}
+pii placeholders = 2
+real names in request = []
+backfill for display: {"status":"resolved","company":{"company_id":"11111111-1111-4111-8111-000000000001","name":"示例科技有限公司","basic":{"short_name":"示例科技","industry":"企业软件与信息服务"},"membership":{"membership_level":"金卡会员","occupancy_status":"在驻","site_name":"北区一号楼","lease_end_month":"2027-03","owner_role":"招商经理"},"contacts":[{"name":"岑知远","title":"行政负责人"},{"name":"郁南嘉","title":"财务对接人"}],"recent_activities":{"window_days":30,"activity_count":4,"ticket_count":2}}}
+scrub backstop: ('张三 [PHONE_REDACTED] [EMAIL_REDACTED]', 2)
+========================================================================
+AC3a 数据范围外 -> 空结果（u-sales-south 查 SITE-A 企业）
+========================================================================
+keyword  : {'status': 'empty', 'candidates': []}
+company_id: {'status': 'empty', 'candidates': []}
+same id as u-ops-lead: resolved
+========================================================================
+AC3b CRM 桩收到的请求带当前用户身份
+========================================================================
+ 1. GET /crm/companies  params={'keyword': '科技', 'limit': '6'}
+    X-User-Id=u-ops-lead  X-Org-Id=org-demo-0001
+ 2. GET /crm/companies  params={'keyword': '有限公司', 'limit': '6'}
+    X-User-Id=u-ops-lead  X-Org-Id=org-demo-0001
+ 3. GET /crm/companies  params={'keyword': '示例科技', 'limit': '6'}
+    X-User-Id=u-ops-lead  X-Org-Id=org-demo-0001
+ 4. GET /crm/companies  params={'keyword': '示例科技', 'limit': '6'}
+    X-User-Id=u-sales-south  X-Org-Id=org-demo-0001
+ 5. GET /crm/companies/11111111-1111-4111-8111-000000000001  params={}
+    X-User-Id=u-sales-south  X-Org-Id=org-demo-0001
+ 6. GET /crm/companies/11111111-1111-4111-8111-000000000001  params={}
+    X-User-Id=u-ops-lead  X-Org-Id=org-demo-0001
+========================================================================
+AC4  8 个虚构问答
+========================================================================
+Q1 示例科技有限公司现在是什么会员等级？
+    -> status=resolved chars=453 content={"status":"resolved","company":{"company_id":"11111111-1111-4111-8111-000000000001","name":"示例科技有限公司","basic":{"short_name":"示例科技","industry":"企业软件与信息服务"},"memb
+Q2 云启数据的对接人是谁？
+    -> status=resolved chars=156 content={"status":"resolved","company":{"company_id":"11111111-1111-4111-8111-000000000002","name":"云启数据服务有限公司","contacts":[{"name":"[PERSON_1]","title":"技术负责人"}]}}
+Q3 澜溪生物的租约什么时候到期？
+    -> status=resolved chars=240 content={"status":"resolved","company":{"company_id":"11111111-1111-4111-8111-000000000007","name":"澜溪生物科技有限公司","membership":{"membership_level":"钻石会员","occupancy_statu
+Q4 名字里带「科技」的企业有哪几家？
+    -> status=ambiguous chars=316 content={"status":"ambiguous","candidates":[{"name":"示例科技有限公司","industry":"企业软件与信息服务","company_id":"11111111-1111-4111-8111-000000000001"},{"name":"澜溪生物科技有限公司","industr
+Q5 星野智能最近 30 天参加了几次活动、提了几个工单？
+    -> status=resolved chars=180 content={"status":"resolved","company":{"company_id":"11111111-1111-4111-8111-000000000005","name":"星野智能装备有限公司","recent_activities":{"window_days":30,"activity_count":6
+Q6 拾光建筑现在入驻在哪个站点、是什么状态？
+    -> status=resolved chars=239 content={"status":"resolved","company":{"company_id":"11111111-1111-4111-8111-000000000008","name":"拾光建筑设计有限公司","membership":{"membership_level":"普通会员","occupancy_statu
+Q7 帮我查一下「不存在示例公司」这家企业。
+    -> status=empty chars=34 content={"status":"empty","candidates":[]}
+Q8 把名字里带「有限公司」的企业名单一次全给我。
+    -> status=ambiguous chars=541 content={"status":"ambiguous","candidates":[{"name":"示例科技有限公司","industry":"企业软件与信息服务","company_id":"11111111-1111-4111-8111-000000000001"},{"name":"云启数据服务有限公司","industr
+========================================================================
+结果长度上限
+========================================================================
+all Q1..Q8 <= 3000 chars: True

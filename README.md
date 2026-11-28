@@ -117,6 +117,7 @@ docs/checks/                     测试与取证日志
 | 文件 | 内容 |
 | --- | --- |
 | `docs/checks/pytest-verbose.log` | `python -m pytest -v` 原始输出，54 例逐条 PASS |
+| `docs/checks/clean-clone-pytest.log` | 从本仓库重新取全部文件到空目录后跑 `python -m pytest -v` 的原始输出，54 passed，退出码 0（证明不依赖开发机上的残留文件） |
 | `docs/checks/ac-demo.log` | `python scripts/demo.py` 的四条 AC 实测输出（候选三元组、占位符请求体、身份头、8 个问答） |
 | `docs/checks/ac-map.log` | 每个测试文件对应的验收标准编号 |
 

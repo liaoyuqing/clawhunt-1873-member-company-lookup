@@ -69,3 +69,60 @@ def test_executor_scrub_is_a_real_backstop():
     assert "13800001234" not in cleaned
     assert "a.b@corp.test" not in cleaned
     assert "[PHONE_REDACTED]" in cleaned and "[EMAIL_REDACTED]" in cleaned
+
+
+def test_whitelist_projection_drops_any_extra_contact_field(tool, ops):
+    """结构式防线（不是正则）：联系人对象只按白名单投影 name/title。
+
+    把 CRM 侧的联系人换成「字段更多」的对抗样本——多出手机、邮箱、即时通讯号、
+    分机、备注五个键——工具结果仍只可能出现 name 与 title，证明脱敏靠白名单
+    投影而不是靠事后正则匹配。
+    """
+    from app.tools.pii import PiiVault
+
+    row = {
+        "company_id": "11111111-1111-4111-8111-000000000099",
+        "name": "对抗样本测试有限公司",
+        "short_name": "对抗样本",
+        "industry": "测试用虚构行业",
+        "site_code": "SITE-A",
+        "site_name": "北区一号楼",
+        "membership_level": "普通会员",
+        "occupancy_status": "在驻",
+        "lease_end_month": "2027-01",
+        "owner_role": "招商专员",
+        "contacts": [
+            {
+                "name": "测试联系人甲",
+                "title": "负责人",
+                "phone": "13800009999",
+                "email": "leak@example-fictional.test",
+                "im_id": "wx_leak_candidate",
+                "extension": "8021",
+                "remark": "内部备注不得外传",
+            }
+        ],
+        "recent_activity_count": 1,
+        "recent_ticket_count": 0,
+    }
+    inv = tool._detail(row, ["contacts"], PiiVault())
+    contact = inv.payload["company"]["contacts"][0]
+    assert set(contact) == {"name", "title"}
+    for leaked in ("13800009999", "leak@example-fictional.test", "wx_leak_candidate", "8021", "内部备注不得外传"):
+        assert leaked not in inv.text, f"白名单投影漏了字段: {leaked}"
+
+
+def test_scrub_does_not_corrupt_names_or_identifiers():
+    """反向对照之二：清洗不能误伤——中文姓名与 UUID 字面量必须原样保留。"""
+    sample = "联系人 岑知远，企业 id 11111111-1111-4111-8111-000000000001，近 30 天 6 次活动"
+    cleaned, hits = scrub(sample)
+    assert hits == 0
+    assert cleaned == sample
+
+
+def test_scrub_ignores_longer_digit_runs():
+    """11 位号码被判定的前提是前后不接数字，长数字串里的片段不误判。"""
+    cleaned, hits = scrub("订单号 913800001234567")
+    assert hits == 0
+    assert cleaned == "订单号 913800001234567"
+

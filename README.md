@@ -9,7 +9,7 @@ AI 员工助手入口的一个只读工具：回答「某企业现在是什么�
 
 ## 1. 依赖与运行环境
 
-**需要**：Python 3.11+（实测 3.11.9）、FastAPI、Pydantic v2、pytest。
+**需要**：Python 3.11+（实测 3.11.9）、FastAPI、Pydantic v2、pytest。`requirements.txt` 给的是兼容区间（如 `fastapi>=0.110,<1.0`），不是固定版本；本次实测环境实际安装的是 fastapi 0.136.1 / pydantic 2.14.4 / httpx 0.28.1 / pytest 9.2.0，区间内任意发行版都应能跑通同一套用例。
 **不需要**：PostgreSQL / Redis / pgvector / Alembic / 任何外部账号或密钥 / 任何网络访问。
 本单按需求使用 CRM 接口桩（`app/crm/client.py`），没有数据库连接，也没有境外服务调用。
 
@@ -29,7 +29,7 @@ python -m pytest
 预期输出（实测）：
 
 ```text
-51 passed in 0.59s
+54 passed in 0.51s
 ```
 
 ### 起调试路由（可选，仅为验收方便）
@@ -99,7 +99,7 @@ docs/checks/                     测试与取证日志
 | # | 验收标准 | 落点 | 证据 |
 | --- | --- | --- | --- |
 | 1 | keyword 命中 3 家时只返回名称、行业与 company_id | `_by_keyword` 只投影三元组；`RESULT_SCHEMA` 的 candidates 项 `additionalProperties:false` | `tests/test_ac1_candidates.py`（5 例）、`docs/checks/ac-demo.log` AC1 段 |
-| 2 | 结果不含手机号与邮箱，联系人姓名在模型请求体中为占位符 | `_detail` 丢弃 phone/email；`PiiVault` 换名；`executor.scrub` 兜底 | `tests/test_ac2_pii.py`（7 例） |
+| 2 | 结果不含手机号与邮箱，联系人姓名在模型请求体中为占位符 | `_detail` 丢弃 phone/email；`PiiVault` 换名；`executor.scrub` 兜底 | `tests/test_ac2_pii.py`（10 例） |
 | 3 | 数据范围外返回空结果，CRM 桩收到的请求带当前用户身份 | `CrmStub._in_scope` + `_headers_for` | `tests/test_ac3_scope.py`（9 例） |
 | 4 | 8 个虚构问答测试全部通过 | `tests/test_ac4_qa.py` 的 Q1–Q8 | 全绿；`docs/checks/pytest-verbose.log` |
 
@@ -116,9 +116,11 @@ docs/checks/                     测试与取证日志
 
 | 文件 | 内容 |
 | --- | --- |
-| `docs/checks/pytest-verbose.log` | `python -m pytest -v` 原始输出，51 例逐条 PASS |
+| `docs/checks/pytest-verbose.log` | `python -m pytest -v` 原始输出，54 例逐条 PASS |
 | `docs/checks/ac-demo.log` | `python scripts/demo.py` 的四条 AC 实测输出（候选三元组、占位符请求体、身份头、8 个问答） |
 | `docs/checks/ac-map.log` | 每个测试文件对应的验收标准编号 |
+
+测试文件与验收标准的对应：`test_ac1_candidates.py` / `test_ac2_pii.py` / `test_ac3_scope.py` / `test_ac4_qa.py` 四条 AC 各一个文件；`test_contract.py`（15 例）是 AC 之外的契约回归——参数互斥、schema 违约、fields 投影、3000 字上限、注册表只读标志、调用前后桩数据不变；`test_api.py`（5 例）是 FastAPI 调试路由的冒烟（/healthz、/tools、调用路由、越权账号、未知账号）。两者都不是新增需求，而是防止改动时把 AC1–AC4 的机制悄悄改坏的护栏。
 
 ## 7. 已知边界
 

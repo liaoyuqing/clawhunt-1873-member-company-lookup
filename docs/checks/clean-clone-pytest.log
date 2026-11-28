@@ -64,4 +64,4 @@ tests/test_contract.py::test_readonly_tool_does_not_mutate_crm_records PASSED [ 
 tests/test_contract.py::test_qa_dataset_has_exactly_eight_questions PASSED [ 98%]
 tests/test_contract.py::test_every_question_stays_within_result_budget PASSED [100%]
 
-============================= 55 passed in 0.60s ==============================
+============================= 55 passed in 0.66s ==============================
